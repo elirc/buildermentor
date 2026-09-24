@@ -18,6 +18,19 @@ export const QUEUES = {
 
 let boss: PgBoss | null = null;
 
+/**
+ * generate-items jobs used the pg-boss default expiry (15 min). A worker that
+ * hung on a stalled provider call sat on the queue for 15 minutes and the
+ * learner's "Generate more" button looked dead. 90s is ~3x our p95 for a
+ * gen_mcq call, so a hung call now fails fast and is retried.
+ */
+const GENERATE_JOB_OPTS = {
+  retryLimit: 3,
+  retryDelay: 30,
+  retryBackoff: true,
+  expireInSeconds: 90,
+};
+
 export async function getBoss(): Promise<PgBoss> {
   if (boss) return boss;
   boss = new PgBoss({ connectionString: env.DATABASE_URL, schema: "pgboss" });
@@ -28,7 +41,7 @@ export async function getBoss(): Promise<PgBoss> {
 
 export async function startWorkers(): Promise<void> {
   const b = await getBoss();
-  const retry = { retryLimit: 3, retryDelay: 30, retryBackoff: true };
+  const retry = GENERATE_JOB_OPTS;
 
   await b.createQueue(QUEUES.ingest).catch(() => {});
   await b.createQueue(QUEUES.generateItems).catch(() => {});
@@ -104,7 +117,7 @@ export async function enqueueIngest(sourceId: string): Promise<void> {
 
 export async function enqueueGenerate(userId: string, topicId: string): Promise<string | null> {
   const b = await getBoss();
-  return b.send(QUEUES.generateItems, { userId, topicId }, { retryLimit: 3, retryDelay: 30, retryBackoff: true });
+  return b.send(QUEUES.generateItems, { userId, topicId }, GENERATE_JOB_OPTS);
 }
 
 export async function enqueueLoopGrading(sessionId: string): Promise<void> {
