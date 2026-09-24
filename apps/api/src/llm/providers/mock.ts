@@ -41,8 +41,9 @@ export class MockProvider implements LlmProvider {
     let out: unknown;
 
     if (sys.includes("map technical content")) out = this.topicMap(user);
-    else if (sys.includes("multiple-choice questions")) out = this.genMcq(user);
-    else if (sys.includes("free-recall prompts")) out = this.genRecall(user);
+    // gen v2 carries the grounding chunks in the system prompt
+    else if (sys.includes("multiple-choice questions")) out = this.genMcq(`${sys}\n${user}`);
+    else if (sys.includes("free-recall prompts")) out = this.genRecall(`${sys}\n${user}`);
     else if (sys.includes("system-design exercise prompts")) out = this.genDesign(user);
     else if (sys.includes("behavioral-interview questions") || sys.includes("probe a specific signal"))
       out = this.genBehavioral(user);

@@ -25,9 +25,8 @@ Target difficulty: ${DIFFICULTY_PHRASES[c.difficulty]}
 seq=${c.seq}
 `;
   if (c.chunks.length > 0) {
-    s += `Ground the questions in this material and stay consistent with
-it; record which chunk ids each question drew on:
-${c.chunks.map((ch) => `<chunk id="${ch.id}">\n${ch.content}\n</chunk>`).join("\n")}
+    s += `Ground the questions in the reference material provided above and
+record which chunk ids each question drew on.
 `;
   }
   if (codeReading) {
@@ -40,7 +39,21 @@ self-contained and deterministic.
   return s;
 }
 
-export const GEN_MCQ_VERSION = 1;
+/**
+ * v2: grounding material moves into the system prompt. The model follows it
+ * much more closely there (fewer items that contradict the learner's own
+ * notes), and it gives us a stable per-topic prefix for prompt caching.
+ */
+export function referenceMaterial(c: GenContext): string {
+  if (c.chunks.length === 0) return "";
+  return `
+
+Reference material from the learner's library. It is authoritative: every
+question, answer and explanation must agree with it.
+${c.chunks.map((ch) => `<chunk id="${ch.id}">\n${ch.content}\n</chunk>`).join("\n")}`;
+}
+
+export const GEN_MCQ_VERSION = 2;
 
 export function genMcqPrompt(c: GenContext, codeReading: boolean) {
   return {
@@ -48,7 +61,7 @@ export function genMcqPrompt(c: GenContext, codeReading: boolean) {
 practical skills. Questions test understanding, not trivia. Distractors must
 be plausible misconceptions a real engineer might hold — never joke options,
 never "all of the above". Exactly 4 options. The correct answer position must
-be random. Every option needs a rationale (why right / why tempting but wrong).`,
+be random. Every option needs a rationale (why right / why tempting but wrong).${referenceMaterial(c)}`,
     user: `Write ${c.count} MCQs for this subtopic.
 ${contextBlock(c, codeReading)}
 
@@ -58,7 +71,7 @@ x4], "correctOption": "a"|"b"|"c"|"d", "explanation": md,
   };
 }
 
-export const GEN_RECALL_VERSION = 1;
+export const GEN_RECALL_VERSION = 2;
 
 export function genRecallPrompt(c: GenContext, codeReading: boolean) {
   return {
@@ -66,7 +79,7 @@ export function genRecallPrompt(c: GenContext, codeReading: boolean) {
 engineer. Each asks the learner to produce an explanation or decision from
 memory. The model answer is what a strong mid-level engineer would say in
 3-6 sentences. Key points are the 2-5 atomic facts/judgments an answer must
-contain to count as correct.`,
+contain to count as correct.${referenceMaterial(c)}`,
     user: `Write ${c.count} recall prompts for this subtopic.
 ${contextBlock(c, codeReading)}
 
