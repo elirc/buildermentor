@@ -1,11 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
-  McqPayload,
-  RecallPayload,
-  DesignPayload,
-  BehavioralPayload,
-  CodeReviewPayload,
   UserSettings,
   tierForModality,
   type Modality,
@@ -33,21 +28,20 @@ export const BANK_DEPTH: Record<string, number> = {
 
 const DEDUP_SIM = 0.92;
 
-const GenMcqResult = z.object({
-  items: z.array(McqPayload.extend({ sourceChunkIds: z.array(z.string()).default([]) })),
+// Validate the envelope only. Previously one malformed item (e.g. a design
+// rubric with 7 criteria) failed the whole schema, burned the corrective retry
+// and threw away the other N-1 paid items. Items are checked individually
+// below (empty stems are skipped) so a single bad item costs only itself.
+const GenItemsEnvelope = z.object({
+  items: z.array(
+    z.object({ sourceChunkIds: z.array(z.string()).default([]) }).passthrough(),
+  ),
 });
-const GenRecallResult = z.object({
-  items: z.array(RecallPayload.extend({ sourceChunkIds: z.array(z.string()).default([]) })),
-});
-const GenDesignResult = z.object({
-  items: z.array(DesignPayload.extend({ sourceChunkIds: z.array(z.string()).default([]) })),
-});
-const GenBehavioralResult = z.object({
-  items: z.array(BehavioralPayload.extend({ sourceChunkIds: z.array(z.string()).default([]) })),
-});
-const GenCodeReviewResult = z.object({
-  items: z.array(CodeReviewPayload.extend({ sourceChunkIds: z.array(z.string()).default([]) })),
-});
+const GenMcqResult = GenItemsEnvelope;
+const GenRecallResult = GenItemsEnvelope;
+const GenDesignResult = GenItemsEnvelope;
+const GenBehavioralResult = GenItemsEnvelope;
+const GenCodeReviewResult = GenItemsEnvelope;
 
 function stemOf(modality: Modality, payload: Record<string, unknown>): string {
   switch (modality) {
