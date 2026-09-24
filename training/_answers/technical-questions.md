@@ -1,0 +1,30 @@
+# Answer key: technical questions
+
+1. `callLlm`, in order:
+   - Budget pre-check (`wouldExceedBudget`, from the cached sum). If over budget: an `over_budget` row, then `BudgetExceededError`.
+   - `provider.complete` (**money spent**; SDK retries hidden).
+   - JSON salvage + `schema.safeParse`. On failure: a corrective turn and a second billed call.
+   - Raw log to `data/llm/<day>/<id>.json`.
+   - Insert the `llm_calls` row (**money recorded**, only here, after the fact) + `addToSpendCache`.
+   - Throw `InvalidJsonError` if still invalid.
+
+   If the provider throws mid-loop, an `error` row is written with usage so far.
+2. (a) Prose containing a JSON-like fragment, where first `{` to last `}` spans two objects, or picks an example object from an explanation. (b) Truncated output that happens to close braces. Zod catches shape. Only semantic checks (J1) catch "valid shape, wrong meaning". Tool/JSON-schema mode avoids most of this.
+3. It works for shape slips (a missing field, a wrong enum). It is useless for truncation at `max_tokens` (the retry truncates again; see INC-002) and for issues the model can't see from the error text (default "Invalid input" refinement messages). Retry only on classified causes.
+4. Grading should be as repeatable as possible, and generation needs variety for dedup. Temperature 0 doesn't guarantee determinism across model versions, batching or providers. Evals need a tolerance, and recorded fixtures give true determinism.
+5. SimRunner polls forever: the debrief endpoint only knows "no row → grading", so there is no failed state and no timeout. The spinner never ends. Library is fine because `sources.status` has `failed`. Fix on the API: persist a session grading status (`grading | ready | failed`, plus an error) written by the job on its final failure (pg-boss `retryLimit` exhausted, or an explicit dead letter, see M4), and return it. Fix in the UI: stop `refetchInterval` on `failed`, cap polling (for example 3 min, then show "still grading, we'll keep trying" with a manual refresh), and back off the interval. (Also: the mock provider routes on system-prompt substrings, which couples prompt wording to offline tests. Route on `purpose`.)
+6. Citations and the source reader (`/api/sources/:id/content` returns markdown + chunk offsets, and `highlightRanges` are offsets within the snippet). Normalizing would make offsets point at the wrong characters: highlights shift, and "open at passage" lands in the wrong place.
+7. The overlap backs up about 60 tokens into the previous chunk. If that crosses a `<!-- page: N -->` marker, the chunk would be attributed to the previous page even though its new content is on page N+1.
+8. HNSW scans about `ef_search` (40) nearest candidates globally, then applies the WHERE. Most candidates are other users', so fewer than 12, sometimes 0, rows survive. Recall collapses silently as the library grows. Fixes: `ef_search`, iterative scans, per-user partial indexes, partitioning.
+9. It prevents mixing vectors from different models (a meaningless cosine) after an embedding-model switch. `reembed.ts` finds sources whose model ≠ current and re-embeds them. Until it runs, those sources are simply invisible to retrieval, which fails safe.
+10. Defend: it amortises generation cost across users of the same taxonomy, and gives larger pools for the simulator. Attack: private uploads leak into shared items, one upload's injection hits everyone, and no one can delete "their" generated content. Fix: owner scoping (S3).
+11. SDK 3 tries × `callLlm` 2 attempts × up to 3 modalities in `topUpBank` × pg-boss 4 runs = 72.
+12. It fails or retries the job after `Promise.race` times out (`resolveWithinSeconds`) but doesn't abort the handler. The handler must be idempotent (bounded insert with a re-check or singleton key) and should be cancellable via its own AbortSignal.
+13. Attempts stay `grade: 0` + `pending/grading_failed`. The debrief is the canned fallback (or an LLM debrief over zero grades), and `perBlockScores` counts the zeros. The learner sees a failing loop they didn't fail. The job reports success, so nobody retries.
+14. The claim is "budget exhausted: resume next day". The code breaks on *any* error, so one user's malformed batch or provider blip stops top-ups for every later user in the loop.
+15. `server.ts` maps every `ZodError` to 400 `validation`, and stored-payload re-parsing throws ZodError. It becomes a client-error class, invisible to 5xx alerting, retried by nobody, and blamed on the user.
+16. `setProvider(fake)` (the `callLlm.ts` test hook), `vi.mock("../src/db/client.js")` to capture inserts, and `vi.mock("../src/llm/budget.js")`. Fakes script truncation, errors and hangs, with fake timers for deadlines.
+17. `callLlm` (a unit test with a fake provider and db), `items/generate.ts` (a recorded-fixture test: validation, dedup, chunk-id filtering), `ingest/pipeline.ts` step resumption (a mocked db or an integration test against pgvector in CI, since the service exists already).
+18. Chunk content (topic map, generation, propose-node), `sourceTitle` (the filename or the fetched page `<title>`, into topic map), headingPath, learner answers (grading), user-created topic names and descriptions (generation context). Most dangerous: chunk content in generation, because the output is shared with other users and persisted.
+19. Anything reachable from the API host: localhost services (Postgres on 5439 won't speak HTTP, but admin UIs will), cloud metadata (169.254.169.254), and internal hosts, including via redirects (`redirect: "follow"`). The content comes back as a readable source. Fix: scheme allow-list, DNS resolve + private/link-local block, re-validation per redirect hop, size cap.
+20. (a) Usage undercount across retries (INC-002-class bugs) and SDK retries it never sees. (b) Embeddings aren't recorded (J2). Also `cost_usd` depends on a hand-kept price table (unknown models fall back to $3/$15). Make it trustworthy by recording per-request usage, metering embeddings, and reconciling daily against the provider's usage API.

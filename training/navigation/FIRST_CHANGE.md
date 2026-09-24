@@ -1,0 +1,13 @@
+# Before your first production change to ShipShape
+
+Read this in about 10 minutes. It covers only what is specific to this repo.
+
+1. **All chat LLM traffic goes through `callLlm` (`apps/api/src/llm/callLlm.ts`).** Never call a provider directly. If you add a purpose: add it to `LlmPurpose` and `TIER_FOR_PURPOSE` (`llm/types.ts`), give it a versioned prompt in `llm/prompts/`, and teach `MockProvider.complete` to recognise it. The mock routes on **system-prompt substrings**, so rewording a prompt can silently break offline mode. Run the mock path before you push.
+2. **Embeddings bypass that gateway.** `embedTexts` is called from ingest, re-embed, retrieval, dedup and highlighting. Positions matter: callers zip `vecs[i]` with `rows[i]` (INC-001).
+3. **Model output is data from an untrusted source.** It is validated with Zod at the boundary (`generate.ts`, `grading.ts`, `pipeline.ts`), and some payloads are re-parsed on read (`study/attempts.ts`). Tightening a shared schema affects stored rows; loosening it lets bad rows in (INC-003).
+4. **Uploaded text is untrusted, and it isn't only the uploader's problem.** `items` has no owner, so anything generated from one user's chunks is served to every user of that topic (review finding 1, INC-004). Ask "whose data does this become?" for every change near generation.
+5. **Money is a first-class failure mode.** The budget check happens *before* a call and trusts the `llm_calls` ledger. Any change to retries, `maxTokens`, concurrency or job retry options changes spend. State the worst-case request count in your PR description.
+6. **Jobs are at-least-once and not cancellable.** pg-boss retries every queue 3× (`jobs/boss.ts`) and does not stop a handler when a job expires (INC-005). Handlers must be safe to run twice, including their LLM spend.
+7. **The SQL migration is the schema truth** (`db/migrations/0001_init.sql`, applied by `db/migrate.ts` at boot). `db/schema.ts` mirrors it for Drizzle types. Change both, and add a new numbered SQL file rather than editing 0001.
+8. **Tests you can run without Docker:** `pnpm --filter @shipshape/api test` (pure units; about 60 s here) and `pnpm -r typecheck`. For anything touching the LLM path, write a test with `setProvider(fake)` and `vi.mock("../src/db/client.js")`. The uncommitted `apps/api/test/ingest-retrieval.test.ts` shows the db-mock pattern. Never set `LLM_PROVIDER=anthropic` in a test, and remember `.env.example` sets it to `anthropic`.
+9. **Local state you must not trample:** the working tree currently has the owner's uncommitted edits (`README.md`, `rag/retrieve.ts`, the new retrieval test, `astraupskill/`). Branch from `main`, and don't stash or reset them.
