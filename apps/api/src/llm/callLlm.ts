@@ -20,6 +20,10 @@ import {
 
 let provider: LlmProvider | null = null;
 
+/** 1 initial attempt + up to 3 corrective retries (was 1 + 1). */
+const MAX_ATTEMPTS = 4;
+const MAX_TOKENS_CEILING = 32_000;
+
 export function getProvider(): LlmProvider {
   if (provider) return provider;
   provider =
@@ -80,8 +84,8 @@ export interface CallLlmResult<T> {
 
 /**
  * Single wrapper for every LLM call: budget check, llm_calls audit row,
- * raw request+response persisted to disk, JSON schema validation with one
- * corrective retry (§7.1).
+ * raw request+response persisted to disk, JSON schema validation with up to
+ * three corrective retries, escalating max_tokens (§7.1).
  */
 export async function callLlm<T>(opts: CallLlmOptions<T>): Promise<CallLlmResult<T>> {
   const tier = TIER_FOR_PURPOSE[opts.purpose];
@@ -113,19 +117,24 @@ export async function callLlm<T>(opts: CallLlmOptions<T>): Promise<CallLlmResult
   let model = "-";
   let parsed: T | undefined;
   let attemptError = "";
+  const baseMaxTokens = opts.maxTokens ?? 4096;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // Most invalid_json failures on gen_* are truncation at max_tokens (the JSON
+  // is cut mid-array). Give the model more room on each corrective attempt.
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     try {
       const res = await p.complete({
         tier,
         system: opts.system,
         messages,
         jsonSchema: {},
-        maxTokens: opts.maxTokens ?? 4096,
+        maxTokens: Math.min(baseMaxTokens * 2 ** attempt, MAX_TOKENS_CEILING),
         temperature: opts.temperature ?? (opts.purpose.startsWith("grade") ? 0 : 0.7),
       });
       lastRaw = res.text;
-      usage = { in: usage.in + res.usage.in, out: usage.out + res.usage.out };
+      // Each corrective attempt re-sends the whole conversation, so the latest
+      // response's usage already covers the earlier turns — don't double count.
+      usage = { in: res.usage.in, out: res.usage.out };
       model = res.model;
       const json = tryParseJson(res.text);
       const check = opts.schema.safeParse(json);
