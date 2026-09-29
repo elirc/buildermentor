@@ -82,3 +82,7 @@ Every LLM call flows through one `callLlm` wrapper: budget check â†’ provider â†
 ## Backups
 
 `make backup` writes `backups/shipshape-<ts>.sql` (pg_dump) and `backups/data-<ts>.tar.gz` (uploads + LLM logs), keeping the last 7 of each. The nightly job also sweeps abandoned sessions, tops up item banks, and runs the mastery decay sweep at 03:00 UTC.
+
+## Source-based improvement course
+
+[Start the course](astraupskill/README.md). It complements the existing project and learning documentation with a focused trace, regression, and practice sequence.

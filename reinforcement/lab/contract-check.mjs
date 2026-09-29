@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const subject = await import(process.argv.includes('--reference') ? '../_answers/reference.mjs' : './exercise.mjs');
+const {scoreRetrieval:s}=subject;
+test('top-k boundary separates hits from later relevant results',()=>assert.deepEqual(s({expected:['a','b'],predicted:['a','x','b'],k:2}),{selected:['a','x'],hits:1,precision:0.5,recall:0.5,reciprocalRank:1}));
+test('rank changes reciprocal rank without changing hit fraction',()=>assert.equal(s({expected:['a','b'],predicted:['x','a','b'],k:2}).reciprocalRank,0.5));
+test('deduplicates before k and expected denominator is a set',()=>{const r=s({expected:['a','a','b'],predicted:['a','a','b'],k:2});assert.deepEqual(r.selected,['a','b']);assert.equal(r.recall,1);assert.equal(r.precision,1);});
+test('empty predictions do not produce NaN',()=>assert.deepEqual(s({expected:['a'],predicted:[],k:2}),{selected:[],hits:0,precision:0,recall:0,reciprocalRank:0}));
+test('empty gold is explicitly unscorable for recall',()=>{const r=s({expected:[],predicted:['x'],k:1});assert.equal(r.recall,null);assert.equal(r.precision,0);assert.equal(r.reciprocalRank,0);});
+test('k is a bounded positive integer',()=>{for(const k of [0,101,1.5,'2'])assert.throws(()=>s({expected:[],predicted:[],k}),RangeError);});
+test('frozen arrays remain unchanged',()=>{const predicted=Object.freeze(['b','a']);const r=s({expected:Object.freeze(['a']),predicted,k:1});assert.deepEqual(r.selected,['b']);assert.deepEqual(predicted,['b','a']);});

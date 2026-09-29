@@ -1,0 +1,38 @@
+{
+  "project": "ShipShape / buildermentor",
+  "assumption_status": "hypothetical teaching load, not measured",
+  "calculations": [
+    {
+      "label": "Illustrative authoring/status read rate",
+      "kind": "readRps",
+      "args": {
+        "active": 600,
+        "readsPerMinute": 2
+      },
+      "expected": 20,
+      "unit": "requests/s"
+    },
+    {
+      "label": "Drain 180 generation jobs with ongoing arrivals",
+      "kind": "queueDrain",
+      "args": {
+        "backlog": 180,
+        "arrivalsPerSecond": 1,
+        "workers": 6,
+        "secondsPerJob": 2
+      },
+      "expected": 90,
+      "unit": "seconds"
+    },
+    {
+      "label": "Mean provider work in flight at the steady exercise arrival rate",
+      "kind": "inFlight",
+      "args": {
+        "requestsPerSecond": 1,
+        "meanSeconds": 2
+      },
+      "expected": 2,
+      "unit": "requests"
+    }
+  ]
+}

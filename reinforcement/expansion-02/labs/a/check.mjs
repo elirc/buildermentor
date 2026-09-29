@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const subject = await import(process.argv.includes('--reference') ? '../../_answers/a.mjs' : './exercise.mjs');
+const {validateMcq:v}=subject;const good=()=>({stem:' Q ',options:[{id:' a ',text:' A '},{id:'b',text:'B'}],correctOptionId:'a',sourceIds:['s','s']});
+test('normalizes and deduplicates valid payload',()=>assert.deepEqual(v(good(),['s']),{stem:'Q',options:[{id:'a',text:'A'},{id:'b',text:'B'}],correctOptionId:'a',sourceIds:['s']}));
+test('duplicate normalized option IDs reject',()=>{const x=good();x.options[1].id='a';assert.throws(()=>v(x,['s']),TypeError);});
+test('correct option must exist',()=>assert.throws(()=>v({...good(),correctOptionId:'z'},['s']),TypeError));
+test('sources must be allowed',()=>assert.throws(()=>v(good(),[]),TypeError));
+test('shape and cardinality reject independently',()=>{for(const x of [null,{...good(),stem:''},{...good(),options:[{id:'a',text:'A'}]}])assert.throws(()=>v(x,['s']),TypeError);});
+test('unknown fields are omitted and original remains unchanged',()=>{const x=good();x.extra=1;const r=v(x,['s']);assert.equal(Object.hasOwn(r,'extra'),false);assert.equal(x.stem,' Q ');});

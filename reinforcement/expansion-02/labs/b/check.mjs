@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const subject = await import(process.argv.includes('--reference') ? '../../_answers/b.mjs' : './exercise.mjs');
+const {reserve:r,settle:s,cancel:c}=subject;const base=()=>({cap:100,spent:20,reservations:{}});
+test('reservation reduces available capacity before spend',()=>{const a=r(base(),'A',50);assert.equal(a.status,'reserved');assert.equal(r(a.state,'B',50).status,'denied');});
+test('duplicate identity does not allocate twice',()=>{const a=r(base(),'A',50);assert.equal(r(a.state,'A',50).state,a.state);assert.equal(r(a.state,'A',50).status,'duplicate');});
+test('settlement records actual and releases estimate',()=>assert.deepEqual(s(r(base(),'A',30).state,'A',25),{cap:100,spent:45,reservations:{}}));
+test('overestimate error does not hide actual overspend',()=>{const a=s(r(base(),'A',30).state,'A',90);assert.equal(a.spent,110);assert.equal(r(a,'B',1).status,'denied');});
+test('cancel releases without spend and unknown IDs reject',()=>{assert.deepEqual(c(r(base(),'A',30).state,'A'),base());assert.throws(()=>s(base(),'X',1),RangeError);assert.throws(()=>r(base(),'A',-1),RangeError);});
+test('frozen input remains unchanged',()=>{const b=Object.freeze({cap:100,spent:20,reservations:Object.freeze({})});r(b,'A',1);assert.deepEqual(b.reservations,{});});

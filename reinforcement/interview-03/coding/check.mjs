@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const subject = await import(process.argv.includes('--reference') ? '../_interviewer/reference.mjs' : './exercise.mjs');
+const {scoreRetrieval:f}=subject;
+test('partial overlap gives distinct denominators',()=>assert.deepEqual(f(['a','b'],['a','c','d'],2),{selected:['a','b'],hits:1,precision:0.5,recall:1/3}));
+test('duplicate retrieved IDs do not occupy several selected slots',()=>assert.deepEqual(f(['a','a','b'],['a'],2).selected,['a','b']));
+test('relevant duplicates do not change recall',()=>assert.equal(f(['a'],['a','a'],1).recall,1));
+test('cutoff is applied after distinct selection',()=>assert.deepEqual(f(['a','b','c'],['c'],2).hits,0));
+test('empty result and empty relevance are explicit',()=>{assert.equal(f([],['a'],2).precision,0);assert.equal(f(['a'],[],2).recall,0);});
+test('invalid k rejects',()=>{for(const k of [0,-1,1.5])assert.throws(()=>f([],[],k),RangeError);});
+test('case and input order are preserved',()=>{const rows=Object.freeze(['A','a']);assert.deepEqual(f(rows,['a'],2).selected,['A','a']);assert.equal(f(rows,['a'],2).hits,1);});
