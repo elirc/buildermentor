@@ -10,6 +10,16 @@ Exercise four: remove the user predicate from a disposable copy of the productio
 
 Exercise five: use a chunk's offsets to reproduce its text from the Markdown fixture. Change one offset by a character and predict the failing assertion. Explain why a correct source title alone would not detect this provenance defect. Restore all deliberate mutations before accepting evidence.
 
+## Checking your answers
+
+Work each exercise on paper first, then compare against the labelled
+answers in [06-SOLUTIONS-AND-REVIEW](06-SOLUTIONS-AND-REVIEW.md). The
+authoritative check is the quoted spec below —
+`apps/api/test/ingest-retrieval.test.ts` encodes the expected order,
+the 0.57 adjusted score, and the 503 error shape as assertions. After
+`pnpm install`, `pnpm -r test` runs it (the root `test` script fans out
+to every workspace).
+
 ## Source excerpt
 
 From [apps/api/test/ingest-retrieval.test.ts](../apps/api/test/ingest-retrieval.test.ts).

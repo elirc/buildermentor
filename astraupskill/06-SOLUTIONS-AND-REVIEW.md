@@ -1,14 +1,14 @@
 # Separate contract coverage from quality claims
 
-With a topic requested, the topic hit becomes 0.57 and ranks ahead of 0.56; 0.20 is excluded. Without a topic, 0.52 remains below the floor and is removed. Equal scores sort by identifier, so a-tie and plain survive a limit of two ahead of z-tie.
+**Exercises one and two.** With a topic requested, the topic hit becomes 0.57 and ranks ahead of 0.56; 0.20 is excluded. Without a topic, 0.52 remains below the floor and is removed. Equal scores sort by identifier, so a-tie and plain survive a limit of two ahead of z-tie.
 
-Empty or nonfinite vectors produce retrieval_unavailable before query execution. A query failure after valid embedding produces the same safe 503 shape. The fixed message excludes the private dependency detail; returning an empty list would falsely imply that a successful search found nothing.
+**Exercise three.** Empty or nonfinite vectors produce retrieval_unavailable before query execution. A query failure after valid embedding produces the same safe 503 shape. The fixed message excludes the private dependency detail; returning an empty list would falsely imply that a successful search found nothing.
 
-Passing userId to an injected fake query proves propagation only. The production SQL regression detects removal of the bound ownership predicate. Even that test stops at query construction: real PostgreSQL fixtures are needed to establish execution behavior and tenant isolation across stored rows.
+**Exercise four.** Passing userId to an injected fake query proves propagation only. The production SQL regression detects removal of the bound ownership predicate. Even that test stops at query construction: real PostgreSQL fixtures are needed to establish execution behavior and tenant isolation across stored rows.
 
-Exact source slicing catches a one-character offset defect because the resulting substring no longer equals the chunk content. A title assertion would remain true and miss the error. Heading and page checks add navigation evidence but do not substitute for the slice comparison.
+**Exercise five.** Exact source slicing catches a one-character offset defect because the resulting substring no longer equals the chunk content. A title assertion would remain true and miss the error. Heading and page checks add navigation evidence but do not substitute for the slice comparison.
 
-Reviewers should ask which candidate set is reranked, whether the score is adjusted before filtering, which parameters are bound, and what each fixture actually executes. None of these local tests measures live embedding relevance, answer faithfulness, retrieval recall across a corpus, or a learner's mastery.
+**Reviewer checklist.** Reviewers should ask which candidate set is reranked, whether the score is adjusted before filtering, which parameters are bound, and what each fixture actually executes. None of these local tests measures live embedding relevance, answer faithfulness, retrieval recall across a corpus, or a learner's mastery.
 
 ## Source excerpt
 
